@@ -1,0 +1,12 @@
+create table public.sessions (id uuid primary key, owner uuid not null references auth.users(id), slide jsonb not null);
+create table public.votes (session_id uuid references public.sessions(id) on delete cascade, slide_id uuid not null, voter uuid not null, choice integer not null check(choice>=0), primary key(session_id,slide_id,voter));
+alter table public.sessions enable row level security;
+alter table public.votes enable row level security;
+create policy "session read" on public.sessions for select to anon,authenticated using(true);
+create policy "session owner insert" on public.sessions for insert to authenticated with check(auth.uid()=owner);
+create policy "session owner update" on public.sessions for update to authenticated using(auth.uid()=owner) with check(auth.uid()=owner);
+create policy "session owner delete" on public.sessions for delete to authenticated using(auth.uid()=owner);
+create policy "vote read" on public.votes for select to anon,authenticated using(true);
+create policy "vote insert" on public.votes for insert to anon,authenticated with check(exists(select 1 from public.sessions s where s.id=session_id and s.slide->>'id'=slide_id::text));
+create policy "vote update" on public.votes for update to anon,authenticated using(true) with check(exists(select 1 from public.sessions s where s.id=session_id and s.slide->>'id'=slide_id::text));
+alter publication supabase_realtime add table public.sessions,public.votes;
